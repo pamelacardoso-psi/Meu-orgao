@@ -110,13 +110,14 @@ let ac;
 function tocar(step,quando=0,semi=0){ac=ac||new AudioContext();ac.resume();if(!quando)agita();
  const m=12*(Math.floor(step/7)+1)+SEMI[step%7]+semi,f=440*2**((m-69)/12),t=ac.currentTime+quando;
  [1,2].forEach(h=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f*h;g.gain.setValueAtTime(.2/h,t);g.gain.exponentialRampToValueAtTime(.001,t+.6);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.6)})}
-const seq=a=>a.forEach((x,i)=>tocar(x,i*.55));
+const seq=(a,c)=>a.forEach((x,i)=>tocar(x,i*.55,c?.[i]||0));
 
-function pauta(passos,sol){const base=sol?30:18,w=Math.max(220,90+passos.length*34);
+function pauta(passos,sol,accs){const base=sol?30:18,w=Math.max(220,90+passos.length*34);
  let x=`<svg viewBox="0 0 ${w} 150" role="img" aria-label="pentagrama"><g stroke="#222" stroke-width="1.5">`;
  for(let i=0;i<5;i++)x+=`<path d="M8 ${100-i*14}H${w-8}"/>`;
  let notas="";
  passos.forEach((p,i)=>{const d=p-base,cx=passos.length>1?80+i*34:135,y=100-d*7;
+  if(accs&&accs[i]!=null)notas+=`<text x="${cx-23}" y="${y+7}" font-size="21" fill="#222">${accs[i]>0?"♯":accs[i]<0?"♭":"♮"}</text>`;
   for(let l=-2;l>=d;l-=2)x+=`<path d="M${cx-14} ${100-l*7}h28"/>`;
   for(let l=10;l<=d;l+=2)x+=`<path d="M${cx-14} ${100-l*7}h28"/>`;
   notas+=`<ellipse cx="${cx}" cy="${y}" rx="9" ry="7" fill="#222"/><path stroke="#222" stroke-width="2" d="${d<4?`M${cx+8} ${y}v-40`:`M${cx-8} ${y}v40`}"/>`});
@@ -127,6 +128,9 @@ const FIM=[10,20,31,40,50,60,74];
 const itens=()=>{const at=s.quest||[1],cl=s.clave||"sol",
  q=base.map((x,i)=>({k:i,p:x[0],r:x[1]})).filter(i=>at.includes(FIM.findIndex(f=>i.k<f)+1)).concat(s.extra.map((x,i)=>({k:"x"+i,p:x[0],r:x[1]}))),
  n=notas.filter(([c])=>cl=="duas"||c==(cl=="sol"?"g":"f")).map(([c,p])=>({k:c+p,nota:p,sol:c=="g",r:N[p%7]})),t=[];
+ if(s.acid){const L=[[31,1],[34,-1],[28,1],[30,-1],[32,1],[33,-1],[31,0]],ac=[];
+  for(const [c,desl] of [["g",0],["f",-7]])if(cl=="duas"||c==(cl=="sol"?"g":"f"))L.forEach(([p,a])=>ac.push({k:"a"+c+p+"_"+a,nota:p+desl,acc:a,sol:c=="g",r:N[p%7]+(a>0?" sustenido":a<0?" bemol":" bequadro")}));
+  n.unshift(...ac)}
  for(let i=0;i<Math.max(q.length,n.length);i++){if(q[i])t.push(q[i]);if(n[i])t.push(n[i])}return t};
 function doDia(){const h=dia();if(s.novo.d!==h)s.novo={d:h,ids:[]};
  const t=itens(),conta=nt=>t.filter(i=>!!i.nota==nt&&s.novo.ids.includes(i.k)).length;
@@ -184,7 +188,7 @@ function estudar(){$("m").textContent="";
    fila=t.map(i=>[s.p[i.k]?Math.random()+1:Math.random(),i]).sort((a,b)=>a[0]-b[0]).slice(0,5).map(x=>x[1]);aba(1,true)}).className="on";return}
  const it=fila[0];const ANIMO=["Vamos para esta!","Pergunta nova, você consegue!","Com calma, leia com atenção.","Deus te abençoe nesta!","Lá vem mais uma!","Confio em você.","Sem pressa.","Essa é sua chance de brilhar!","Concentre e vamos.","Que Deus te dê entendimento.","Mais um passinho!","Preparada?"];
  mascote("oi",ANIMO[Math.floor(Math.random()*ANIMO.length)]);$("m").lastChild.classList?.add("peq");msg=0;el("div","Faltam "+fila.length);
- if(it.nota!=null){card("❓ PERGUNTA\nQue nota é essa?").className="card perg";el("div").innerHTML=pauta([it.nota],it.sol);el("button","🔊 Ouvir",()=>tocar(it.nota))}
+ if(it.nota!=null){card("❓ PERGUNTA\nQue nota é essa?").className="card perg";el("div").innerHTML=pauta([it.nota],it.sol,[it.acc]);el("button","🔊 Ouvir",()=>tocar(it.nota,0,it.acc||0))}
  else card("❓ PERGUNTA\n"+it.p).className="card perg";
    const marca=ok=>{const a=s.p[it.k],errou=a&&a.errou===dia();
    if(ok){const n=errou?0:Math.min((a?.n||0)+1,4);s.p[it.k]={n,q:dia(DIAS[n])};fila.shift()}
@@ -192,7 +196,7 @@ function estudar(){$("m").textContent="";
    salvar();msg=ok?["festa",gloria()]:["triste",forca()];ponto(!fila.length);const m=msg;msg=0;
    $("m").textContent="";mascote(ok?"festa":m[0],m[1]);$("m").lastChild.classList?.add("res");
    card("❓ "+(it.nota!=null?"Que nota é essa?":it.p)).className="card perg";
-   if(it.nota!=null)el("div").innerHTML=pauta([it.nota],it.sol);
+   if(it.nota!=null)el("div").innerHTML=pauta([it.nota],it.sol,[it.acc]);
    card((ok?"✅ ":"📖 Resposta certa:\n")+it.r).className="card resp";
    el("button","Próxima ▶",()=>estudar()).className="on";window.scrollTo?.(0,0);
    if(!s.semSom&&window.AudioContext){if(ok)seq([35,37,39,42]);else{tocar(25,.01);tocar(23,.28)}}
@@ -202,7 +206,8 @@ function estudar(){$("m").textContent="";
   const mistura=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
   const outras=it.nota!=null?mistura(N.filter(n=>n!=it.r)):mistura([...new Set(base.concat(s.extra).map(x=>x[1]).filter(r=>r!=it.r))].sort((a,b)=>Math.abs(a.length-it.r.length)-Math.abs(b.length-it.r.length)).slice(0,8));
   el("div","👇 ESCOLHA UMA RESPOSTA").className="rot";
- mistura([it.r,...outras.slice(0,3)]).forEach(t=>el("button",t,()=>marca(t==it.r)).className="op");
+ mistura(it.acc==null?[it.r,...outras.slice(0,3)]:(()=>{const L=N[it.nota%7],viz=N[(it.nota+1)%7];
+   return it.acc==0?[it.r,L+" sustenido",L+" bemol",viz+" bequadro"]:[it.r,L+(it.acc>0?" bemol":" sustenido"),L,viz+(it.acc>0?" sustenido":" bemol")]})()).forEach(t=>el("button",t,()=>marca(t==it.r)).className="op");
   return}
  let c={value:""},audio="";
  if(modo==1){el("div","✍️ RESPONDA ESCREVENDO").className="rot";c=el("input");c.placeholder="Escreva aqui"}
@@ -231,14 +236,16 @@ function revisao(){mascote("oi","Hora de revisar o que é importante!");const t=
 function nova(){mascote("oi","Cadastre aqui uma nova pergunta.");
  el("input").placeholder="Nova pergunta";const p=$("m").lastChild,r=el("input");r.placeholder="Resposta";
  el("button","Salvar pergunta",()=>{if(p.value.trim()&&r.value.trim()){s.extra.push([p.value,r.value]);salvar();p.value=r.value=""}})}
-const NIVEIS=["Primeiros passos","Cinco dedos","Saltos","Escala","Leitura misturada"];
+const NIVEIS=["Primeiros passos","Cinco dedos","Saltos","Escala","Leitura misturada","Acidentes (teclas pretas)"];
 const PAD=["000 111 000|012|210|01210|0012210|0101210|2212100|0120120|2100012|0121012",
 "0123|3210|01234|43210|012343210|00112233|0213243|4231201|01324|4320120",
 "024|420|02420|0033|04040|0242024|13431|024310|420240|0314204",
 "01234567|76543210|0123454|7654345|012301234|02461|7531024|0123432107|45677654|07654",
 "0423140|20413|0521436|74205|3162504|0257530|41630527|602413|1357642|05316427"];
 const licoes=clave=>PAD.flatMap((g,n)=>g.split("|").map((p,i)=>({id:clave+n+"-"+i,n,sol:clave=="g",notas:[...p.replace(/ /g,"")].map(d=>+d+(clave=="g"?28:21))})));
-function dica(l){const base=l.sol?28:21;
+const PADX=[["f","0123210"],["f","23432"],["f","33233"],["f","02342"],["f","4321234"],["b","4565456"],["b","6766"],["b","0246420"],["fb","2345654"],["fb","03642630"]];
+const licoesAcid=()=>PADX.map(([m,p],i)=>{const notas=[...p].map(d=>+d+28);return{id:"x"+i,n:5,sol:true,notas,accs:notas.map(x=>m.includes("f")&&x%7==3?1:m.includes("b")&&x%7==6?-1:null)}});
+function dica(l){if(l.accs)return "Mão direita. ♯ é a tecla preta logo à direita; ♭ é a preta logo à esquerda. Ache as teclas pretas antes de começar.";const base=l.sol?28:21;
  if(l.notas.every(x=>x-base<5))return (l.sol?"Mão direita":"Mão esquerda")+". Dedos: "+l.notas.map(x=>l.sol?x-base+1:5-(x-base)).join(" ");
  return (l.sol?"Mão direita":"Mão esquerda")+". Passa de 5 notas: vá devagar, passando o polegar por baixo (ou o 3 por cima) quando precisar."}
 
@@ -260,15 +267,15 @@ function gravador(id){const area=el("div");
 
 function virtual(){card("Teclado virtual (arraste para o lado)");const k=el("div");k.className="tec";
  for(let p=21;p<=42;p++){el("button",N[p%7],()=>tocar(p),k);if(![2,6].includes(p%7)&&p<42)el("button","",()=>tocar(p,0,1),k).className="p"}}
-function partitura(notas,sol){for(let i=0;i<notas.length;i+=8)el("div").innerHTML=pauta(notas.slice(i,i+8),sol);el("button","🔊 Ouvir",()=>seq(notas))}
+function partitura(notas,sol,accs){for(let i=0;i<notas.length;i+=8)el("div").innerHTML=pauta(notas.slice(i,i+8),sol,accs?.slice(i,i+8));el("button","🔊 Ouvir",()=>seq(notas,accs))}
 let atual;
 function teclado(){parar();$("m").textContent="";s.feitas=s.feitas||{};const cl=s.clave||"sol";
- const listas=(cl=="duas"?["g","f"]:[cl=="fa"?"f":"g"]).map(licoes),todas=listas.flat();
+ const listas=(cl=="duas"?["g","f"]:[cl=="fa"?"f":"g"]).map(licoes);if(s.acid)listas.unshift(licoesAcid());const todas=listas.flat();
  const livre=l=>{const L=listas.find(x=>x.some(y=>y.id==l.id)),i=L.findIndex(y=>y.id==l.id);return i==0||s.feitas[L[i-1].id]||s.feitas[l.id]};
  const l=todas.find(x=>x.id==atual&&livre(x))||todas.find(x=>!s.feitas[x.id])||todas[0],n=todas.indexOf(l);
  card(`Lições feitas: ${todas.filter(x=>s.feitas[x.id]).length} de ${todas.length}\nNível ${l.n+1}: ${NIVEIS[l.n]}`);
  const b=el("progress");b.max=todas.length;b.value=todas.filter(x=>s.feitas[x.id]).length;
- card(`Lição ${n+1} ${s.feitas[l.id]?"✅":""} (clave de ${l.sol?"Sol":"Fá"})\n${dica(l)}`);partitura(l.notas,l.sol);
+ card(`Lição ${n+1} ${s.feitas[l.id]?"✅":""} (clave de ${l.sol?"Sol":"Fá"})\n${dica(l)}`);partitura(l.notas,l.sol,l.accs);
  gravador(l.id);
  el("button","✅ Lição feita",()=>{parar();if(!s.feitas[l.id]){s.feitas[l.id]=dia();ponto(true)}atual=todas[n+1]?.id;salvar();teclado();mascote(...(msg||["feliz","Lição concluída!"]));msg=0;$("m").lastChild.scrollIntoView?.()}).className="on";
  if(n>0)el("button","◀ Lição anterior",()=>{atual=todas[n-1].id;teclado()});
@@ -313,6 +320,7 @@ function ajustes(){
  ["#7c4dff","#512da8","#2979ff","#0d47a1","#00897b","#d81b60","#ef6c00"].forEach(v=>{const b=el("button","",()=>{s.cor=v;salvar();tema()},l);b.style.background=v;b.setAttribute("aria-label","cor "+v)});
  const c=el("input","",null,l);c.type="color";c.value=s.cor||"#7c4dff";c.style.width="52px";c.oninput=()=>{s.cor=c.value;salvar();tema()};
  el("h3","Clave que estou estudando");[["sol","Só Sol"],["fa","Só Fá"],["duas","As duas"]].forEach(([v,n])=>marca(n,(s.clave||"sol")==v,()=>s.clave=v));
+ el("h3","Acidentes (♯ ♭ ♮)");marca(s.acid?"Ligado":"Desligado",s.acid,()=>s.acid=!s.acid);
  el("h3","Questionários ativos");const q=el("div");q.className="linha";const at=s.quest||[1];
  [1,2,3,4,5,6,7].forEach(n=>marca(n,at.includes(n),()=>s.quest=at.includes(n)?at.filter(x=>x!=n):[...at,n],q));
  el("h3","Cópia de segurança do progresso");
